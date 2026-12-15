@@ -198,6 +198,26 @@ class AdminTest extends TestCase
 
     // ---------------------------------------------------------------- layanan, monitoring, log
 
+    public function test_requirements_are_public_and_editable_by_admin(): void
+    {
+        $this->get('/persyaratan')->assertOk()->assertInertia(fn (Assert $p) => $p->component('Persyaratan')
+            ->has('daftar', 4)->where('daftar.0.nama', 'SC Nikah')->has('daftar.0.berkas', 11)->has('daftar.1.berkas', 5)->has('daftar.2.berkas', 3)->has('daftar.3.berkas', 7));
+        $baru = ['daftar' => [['nama' => 'Umrah', 'berkas' => ['Surat pengantar', 'Fotokopi KTP']]]];
+        $this->post('/admin/pengaturan/persyaratan', $baru)->assertRedirect('/admin/masuk');
+
+        $this->sesi();
+        foreach ([[['nama' => '', 'berkas' => ['a']]], [['nama' => 'A', 'berkas' => []]], [['nama' => 'A', 'berkas' => [str_repeat('x', 151)]]], array_fill(0, 21, ['nama' => 'A', 'berkas' => ['a']]),
+            array_fill(0, 20, ['nama' => 'A', 'berkas' => array_fill(0, 25, str_repeat('x', 150))])] as $salah) {
+            $this->post('/admin/pengaturan/persyaratan', ['daftar' => $salah])->assertSessionHasErrors();
+        }
+        $this->post('/admin/pengaturan/persyaratan', $baru)->assertSessionHasNoErrors()->assertRedirect('/admin/pengaturan');
+        $this->get('/persyaratan')->assertInertia(fn (Assert $p) => $p->where('daftar', $baru['daftar']));
+
+        // Dikosongkan admin: tetap kosong, tidak kembali ke bawaan.
+        $this->post('/admin/pengaturan/persyaratan', ['daftar' => []])->assertSessionHasNoErrors();
+        $this->get('/persyaratan')->assertInertia(fn (Assert $p) => $p->has('daftar', 0));
+    }
+
     public function test_maintenance_closes_applicant_pages_but_not_admin(): void
     {
         $this->sesi()->post('/admin/pengaturan/umum', ['kontak_nama' => 'Petugas A', 'kontak_wa' => '6281234567890', 'pengumuman' => 'Tutup sampai pukul 15.00', 'pemeliharaan' => true, 'jejak_hari' => 30])->assertSessionHasNoErrors();

@@ -2,10 +2,11 @@
 import { Head, useForm } from '@inertiajs/vue3';
 import TataAdmin from '../../TataAdmin.vue';
 import AturGambar from '../../AturGambar.vue';
+import AturPersyaratan from '../../AturPersyaratan.vue';
 import { tampilkan, tanya } from '../../dialog';
 
 defineOptions({ layout: TataAdmin });
-const props = defineProps({ api: Object, umum: Object, merek: Object });
+const props = defineProps({ api: Object, umum: Object, merek: Object, persyaratan: Array });
 
 const gagal = (salah) => tampilkan({ ikon: 'error', judul: 'Belum tersimpan', teks: Object.values(salah)[0] });
 
@@ -73,5 +74,7 @@ const simpanUmum = async () => {
             </label>
             <button type="submit" class="tombol" :disabled="fUmum.processing">{{ fUmum.processing ? 'Menyimpan…' : 'Simpan pengaturan' }}</button>
         </form>
+
+        <AturPersyaratan :daftar="persyaratan" />
     </div>
 </template>

@@ -2,7 +2,7 @@
 export const AKSI = {
     masuk: 'Masuk', qr: 'Buka QR/link', keluar: 'Keluar', lihat_sc: 'Buka Tracking SC', pratinjau_sc: 'Buka pratinjau SC', kirim_foto: 'Kirim foto', foto_mencurigakan: 'Foto ditolak',
     lihat_skhpp: 'Buka data SKHPP', tinjau_skhpp: 'Review data SKHPP', verifikasi: 'Kode Google Authenticator', ganti_sandi: 'Ganti kata sandi',
-    ubah_api: 'Ubah koneksi API', ubah_pengaturan: 'Ubah pengaturan', ubah_merek: 'Ubah logo', konfirmasi_sandi: 'Konfirmasi kata sandi', cari_nomor: 'Cari nomor pemohon',
+    ubah_api: 'Ubah koneksi API', ubah_pengaturan: 'Ubah pengaturan', ubah_persyaratan: 'Ubah persyaratan', ubah_merek: 'Ubah logo', konfirmasi_sandi: 'Konfirmasi kata sandi', cari_nomor: 'Cari nomor pemohon',
     kirim_antrean: 'Kirim ulang foto', hapus_antrean: 'Hapus antrean foto',
 };
 export const HASIL = {

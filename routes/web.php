@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Route;
 // ---------------------------------------------------------------- pemohon
 Route::middleware('pemeliharaan')->group(function () {
     Route::get('/', [MasukController::class, 'form']);
+    Route::get('/persyaratan', [MasukController::class, 'persyaratan']);
     Route::post('/masuk', [MasukController::class, 'masuk'])->middleware('throttle:masuk');
     Route::get('/foto', [MasukController::class, 'halamanQr']); // tujuan QR/link petugas: /foto#token
     Route::post('/qr', [MasukController::class, 'qr'])->middleware('throttle:masuk');
@@ -52,6 +53,7 @@ Route::prefix('admin')->middleware('panel')->group(function () {
         Route::get('/pengaturan', [PengaturanController::class, 'tampil']);
         Route::post('/pengaturan/api', [PengaturanController::class, 'simpanApi']);
         Route::post('/pengaturan/umum', [PengaturanController::class, 'simpanUmum']);
+        Route::post('/pengaturan/persyaratan', [PengaturanController::class, 'simpanPersyaratan']);
         Route::post('/pengaturan/merek/{jenis}', [MerekController::class, 'simpan'])->whereIn('jenis', Merek::JENIS);
         Route::delete('/pengaturan/merek/{jenis}', [MerekController::class, 'hapus'])->whereIn('jenis', Merek::JENIS);
         Route::get('/sandi', [MasukAdmin::class, 'formSandi']);

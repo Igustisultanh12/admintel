@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive } from 'vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import Sonar from '../Sonar.vue';
 import { pakaiPantau } from '../pantau';
 import { tampilkan } from '../dialog';
@@ -63,7 +63,12 @@ const masuk = () => {
                 <button type="submit" class="tombol w-full" :disabled="form.processing">{{ form.processing ? 'Memeriksa data…' : 'Masuk' }}</button>
             </form>
 
-            <p class="mt-8 border-t border-garis pt-5 text-sm text-redup text-pretty">Punya QR atau link dari petugas? Pindai QR dengan kamera HP untuk langsung mengunggah foto, tanpa mengisi nomor.</p>
+            <div class="mt-8 border-t border-garis pt-5">
+                <p class="text-sm text-redup text-pretty">Baru akan mengajukan? Lihat dulu berkas yang harus disiapkan.</p>
+                <Link href="/persyaratan" class="tombol-tepi mt-3 w-full">Persyaratan</Link>
+            </div>
+
+            <p class="mt-6 text-sm text-redup text-pretty">Punya QR atau link dari petugas? Pindai QR dengan kamera HP untuk langsung mengunggah foto, tanpa mengisi nomor.</p>
         </div>
     </div>
 </template>

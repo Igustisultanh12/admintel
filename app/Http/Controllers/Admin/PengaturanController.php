@@ -25,6 +25,7 @@ class PengaturanController extends Controller
         return Inertia::render('Admin/Pengaturan', [
             'api' => ['url' => Setelan::ambil('sinden_url'), 'kunci' => $kunci === '' ? null : substr($kunci, 0, 12)],
             'merek' => ['logo' => Merek::url('logo'), 'favicon' => Merek::url('favicon')],
+            'persyaratan' => Setelan::persyaratan(),
             'umum' => [
                 'kontak_nama' => Setelan::ambil('kontak_nama'),
                 'kontak_wa' => Setelan::ambil('kontak_wa'),
@@ -97,6 +98,30 @@ class PengaturanController extends Controller
         JejakAdmin::catat('ubah_pengaturan', 'ok', null, $berubah ? ($tutup ? 'layanan ditutup' : 'layanan dibuka') : null);
 
         return redirect('/admin/pengaturan')->with('dialog', ['ikon' => 'success', 'judul' => 'Pengaturan disimpan', 'teks' => $tutup ? 'Layanan pemohon sekarang ditutup sementara.' : '']);
+    }
+
+    public function simpanPersyaratan(Request $request)
+    {
+        $d = $request->validate([
+            'daftar' => 'present|array|max:20',
+            'daftar.*.nama' => 'required|string|max:80',
+            'daftar.*.berkas' => 'required|array|min:1|max:25',
+            'daftar.*.berkas.*' => 'required|string|max:150',
+        ], [
+            'daftar.*' => 'Maksimal 20 jenis permohonan.',
+            'daftar.*.nama.*' => 'Isi nama setiap permohonan, maksimal 80 huruf.',
+            'daftar.*.berkas.max' => 'Maksimal 25 berkas untuk satu permohonan.',
+            'daftar.*.berkas.*' => 'Isi minimal satu berkas untuk setiap permohonan.',
+            'daftar.*.berkas.*.*' => 'Satu berkas maksimal 150 huruf.',
+        ]);
+        $json = json_encode(array_map(fn ($p) => ['nama' => $p['nama'], 'berkas' => array_values($p['berkas'])], array_values($d['daftar'])), JSON_UNESCAPED_UNICODE);
+        if (strlen($json) > 20000) { // setelah dienkripsi harus muat di kolom TEXT
+            throw ValidationException::withMessages(['daftar' => 'Daftar persyaratan terlalu panjang. Ringkas beberapa tulisannya.']);
+        }
+        Setelan::simpan(['persyaratan' => $json]);
+        JejakAdmin::catat('ubah_persyaratan', 'ok', null, count($d['daftar']) . ' permohonan');
+
+        return redirect('/admin/pengaturan')->with('dialog', ['ikon' => 'success', 'judul' => 'Persyaratan disimpan', 'teks' => 'Pemohon langsung melihat daftar yang baru.']);
     }
 
     /** Sesi yang ditinggal terbuka tidak cukup untuk mengubah koneksi API. */

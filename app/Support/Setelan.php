@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
 /** Pengaturan dari panel admin, tersimpan terenkripsi. Yang belum diatur memakai nilai .env (config/admintel.php). */
 class Setelan
 {
-    public const KUNCI = ['sinden_url', 'sinden_kunci', 'kontak_nama', 'kontak_wa', 'pengumuman', 'pemeliharaan', 'jejak_hari', 'logo_versi', 'favicon_versi'];
+    public const KUNCI = ['sinden_url', 'sinden_kunci', 'kontak_nama', 'kontak_wa', 'pengumuman', 'pemeliharaan', 'jejak_hari', 'persyaratan', 'logo_versi', 'favicon_versi'];
 
     /** @var array<string, string>|null */
     private ?array $isi = null;
@@ -24,6 +24,12 @@ class Setelan
     public static function nyala(string $kunci): bool
     {
         return self::ambil($kunci) === '1';
+    }
+
+    /** Jenis permohonan beserta berkas yang harus disiapkan. @return list<array{nama: string, berkas: list<string>}> */
+    public static function persyaratan(): array
+    {
+        return json_decode((string) self::ambil('persyaratan'), true) ?: [];
     }
 
     /** @param array<string, string> $nilai */

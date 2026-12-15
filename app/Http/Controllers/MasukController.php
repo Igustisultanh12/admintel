@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\SindenGagal;
 use App\Services\Sinden;
 use App\Support\Jejak;
+use App\Support\Setelan;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -18,6 +19,12 @@ class MasukController extends Controller
     {
         // Sesi dari QR boleh masuk penuh dengan nomor + tanggal lahir.
         return $request->session()->has('akses') && !$request->session()->get('dari_qr') ? redirect('/beranda') : Inertia::render('Masuk');
+    }
+
+    /** Terbuka tanpa masuk: hanya daftar berkas, tidak ada data pemohon. */
+    public function persyaratan()
+    {
+        return Inertia::render('Persyaratan', ['daftar' => Setelan::persyaratan()]);
     }
 
     public function masuk(Request $request)
