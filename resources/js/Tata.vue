@@ -8,7 +8,7 @@ import { pakaiDiam } from './pakaiDiam';
 const page = usePage();
 const masuk = computed(() => page.props.masuk);
 const kontak = computed(() => page.props.kontak);
-const lebar = computed(() => (['Masuk', 'Persyaratan'].includes(page.component) ? 'max-w-5xl' : 'max-w-2xl'));
+const lebar = computed(() => (['Masuk', 'Persyaratan', 'Chat'].includes(page.component) ? 'max-w-5xl' : 'max-w-2xl'));
 
 const keluar = async () => {
     if (await tanya('Keluar dari ADMINTEL?', 'Anda perlu mengisi nomor dan tanggal lahir lagi untuk masuk.', 'Keluar')) router.post('/keluar');
@@ -41,7 +41,9 @@ pakaiDiam(() => (masuk.value ? page.props.menitDiam : 0), () => router.post('/ke
         <footer class="border-t border-garis">
             <p class="mx-auto px-5 py-5 text-sm text-redup" :class="lebar">
                 Butuh bantuan?
-                <a v-if="kontak.wa" :href="`https://wa.me/${kontak.wa}`" target="_blank" rel="noopener noreferrer" class="tautan">Hubungi {{ kontak.nama }} lewat WhatsApp</a>
+                <!-- Saat gangguan atau pemeliharaan, live chat ikut tidak bisa dibuka. -->
+                <Link v-if="page.component !== 'Galat' && page.component !== 'Chat'" href="/chat" class="tautan">Hubungi {{ kontak.nama }} lewat live chat</Link>
+                <a v-else-if="kontak.wa" :href="`https://wa.me/${kontak.wa}`" target="_blank" rel="noopener noreferrer" class="tautan">Hubungi {{ kontak.nama }} lewat WhatsApp</a>
                 <template v-else>Hubungi {{ kontak.nama }} di kantor.</template>
             </p>
         </footer>

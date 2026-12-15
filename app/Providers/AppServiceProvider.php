@@ -33,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Batas per nomor identitas ditegakkan SINDEN (supaya petugas bisa membukanya); di sini cukup per IP.
         RateLimiter::for('masuk', fn (Request $r) => Limit::perMinutes(15, 30)->by('masuk:' . Jejak::sidik($r->ip())));
+        RateLimiter::for('chat', fn (Request $r) => Limit::perMinute(20)->by('chat:' . Jejak::sidik($r->ip())));
         RateLimiter::for('kirim', fn (Request $r) => Limit::perMinute(10)->by('kirim:' . Jejak::sidik($r->ip())));
     }
 }

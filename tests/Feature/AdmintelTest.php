@@ -342,6 +342,49 @@ class AdmintelTest extends TestCase
 
     // ---------------------------------------------------------------- umum
 
+    // ---------------------------------------------------------------- live chat
+
+    private function isiChat(array $over = []): array
+    {
+        return $over + ['token' => null, 'chat' => ['nama' => 'Tamu Uji', 'status' => 'terbuka', 'pesan' => [['id' => 1, 'dari' => 'pemohon', 'isi' => 'Halo', 'waktu' => now()->toIso8601String()]]]];
+    }
+
+    public function test_guest_chat_keeps_token_in_encrypted_cookie_only(): void
+    {
+        $this->get('/chat')->assertOk()->assertInertia(fn (Assert $p) => $p->component('Chat')->where('chat', null)->where('tamu', true));
+        $this->post('/chat', ['isi' => 'Halo'])->assertSessionHasErrors('nama');
+        $this->post('/chat', ['isi' => 'Halo', 'nama' => 'Tamu', 'no_wa' => 'abc'])->assertSessionHasErrors('no_wa');
+        Http::assertNothingSent();
+
+        $this->sinden(['/chat' => Http::sequence()->push(['data' => $this->isiChat(['token' => 'cht_rahasia'])])->push(['data' => $this->isiChat()])->push(['data' => $this->isiChat()])]);
+        $r = $this->post('/chat', ['isi' => 'Halo', 'nama' => 'Tamu'])->assertRedirect('/chat')->assertCookie('chat_tamu', 'cht_rahasia');
+        $this->assertTrue($r->getCookie('chat_tamu')->isHttpOnly());
+        $this->assertStringNotContainsString('cht_rahasia', (string) $r->headers);
+
+        $isi = $this->withCookie('chat_tamu', 'cht_rahasia')->get('/chat')->assertOk()->assertInertia(fn (Assert $p) => $p->has('chat.pesan', 1))->getContent();
+        $this->assertStringNotContainsString('cht_rahasia', $isi);
+        $this->withCookie('chat_tamu', 'cht_rahasia')->post('/chat', ['isi' => 'Lagi'])->assertSessionHasNoErrors();
+        Http::assertSent(fn ($q) => $q->method() === 'POST' && ($q->data()['isi'] ?? '') === 'Lagi' && $q->hasHeader('X-Pemohon-Chat', 'cht_rahasia'));
+        $this->post('/chat/tinggalkan')->assertRedirect('/')->assertCookieExpired('chat_tamu');
+    }
+
+    public function test_logged_in_chat_uses_access_and_ignores_guest_chat_on_same_phone(): void
+    {
+        $this->sinden(['/chat' => $this->data($this->isiChat())]);
+        $this->sudahMasuk()->withCookie('chat_tamu', 'cht_orang_lain')->get('/chat')->assertOk()->assertInertia(fn (Assert $p) => $p->where('tamu', false));
+        Http::assertSent(fn ($q) => $q->hasHeader('X-Pemohon-Akses', 'pmh_token') && !$q->hasHeader('X-Pemohon-Chat'));
+    }
+
+    public function test_expired_chat_starts_over_and_new_chats_are_limited(): void
+    {
+        $this->sinden(['/chat' => $this->galat('chat_berakhir', 410)]);
+        $this->withCookie('chat_tamu', 'cht_lama')->post('/chat', ['isi' => 'Halo'])->assertRedirect('/chat')->assertCookieExpired('chat_tamu')->assertSessionHas('dialog', $this->dialog('Percakapan sudah berakhir'));
+        for ($i = 0; $i < 10; $i++) {
+            $this->post('/chat', ['isi' => 'Halo', 'nama' => 'Tamu'])->assertSessionHasNoErrors();
+        }
+        $this->post('/chat', ['isi' => 'Halo', 'nama' => 'Tamu'])->assertSessionHasErrors('isi');
+    }
+
     public function test_security_headers_and_log_retention(): void
     {
         $r = $this->get('/')->assertOk();

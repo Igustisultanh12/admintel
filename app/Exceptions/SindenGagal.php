@@ -33,6 +33,7 @@ class SindenGagal extends RuntimeException
             'sudah_terkirim' => ['success', 'Foto sudah diterima', 'Anda tidak perlu mengunggah foto lagi.'],
             'data_berubah' => ['info', 'Data baru saja diperbarui petugas', 'Periksa kembali data terbaru di halaman ini.'],
             'tidak_bisa_ditinjau' => ['info', 'Pemeriksaan sudah ditutup', 'SKHPP ini sudah diproses petugas. Hubungi petugas bila masih ada yang salah.'],
+            'chat_berakhir' => ['info', 'Percakapan sudah berakhir', 'Silakan mulai percakapan baru.'],
             'pratinjau_berakhir' => ['info', 'Pratinjau sudah berakhir', 'Pratinjau SC hanya tersedia 2 x 24 jam.'],
             default => ['error', 'Layanan sedang gangguan', 'Data Anda aman. Coba lagi beberapa saat lagi.'],
         };

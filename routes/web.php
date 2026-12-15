@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\MasukController as MasukAdmin;
 use App\Http\Controllers\Admin\MerekController;
 use App\Http\Controllers\Admin\PanelController;
 use App\Http\Controllers\Admin\PengaturanController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\LayananController;
 use App\Http\Controllers\MasukController;
 use App\Support\Merek;
@@ -15,6 +16,9 @@ Route::middleware('pemeliharaan')->group(function () {
     Route::get('/persyaratan', [MasukController::class, 'persyaratan']);
     Route::post('/masuk', [MasukController::class, 'masuk'])->middleware('throttle:masuk');
     Route::get('/foto', [MasukController::class, 'halamanQr']); // tujuan QR/link petugas: /foto#token
+    Route::get('/chat', [ChatController::class, 'tampil']);
+    Route::post('/chat', [ChatController::class, 'kirim'])->middleware('throttle:chat');
+    Route::post('/chat/tinggalkan', [ChatController::class, 'tinggalkan']);
     Route::post('/qr', [MasukController::class, 'qr'])->middleware('throttle:masuk');
 
     Route::middleware('pemohon')->group(function () {

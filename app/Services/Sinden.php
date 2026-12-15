@@ -87,6 +87,23 @@ class Sinden
         $this->json(fn ($h) => $h->withHeaders(['X-Pemohon-Akses' => $akses])->post("/pemohon/skhpp/{$id}/tinjauan", $isi));
     }
 
+    /** @return array{chat: ?array} */
+    public function chat(#[\SensitiveParameter] ?string $akses, #[\SensitiveParameter] ?string $token): array
+    {
+        return $this->json(fn ($h) => $h->withHeaders($this->pengenalChat($akses, $token))->get('/pemohon/chat'));
+    }
+
+    /** @return array{token: ?string, chat: array} token hanya terisi untuk percakapan tamu yang baru dibuat */
+    public function kirimChat(#[\SensitiveParameter] ?string $akses, #[\SensitiveParameter] ?string $token, array $isi): array
+    {
+        return $this->json(fn ($h) => $h->withHeaders($this->pengenalChat($akses, $token))->post('/pemohon/chat', $isi));
+    }
+
+    private function pengenalChat(?string $akses, ?string $token): array
+    {
+        return $akses ? ['X-Pemohon-Akses' => $akses] : ($token ? ['X-Pemohon-Chat' => $token] : []);
+    }
+
     // ---------------------------------------------------------------- bantuan
 
     private function ambil(string $akses, string $jalur): array
