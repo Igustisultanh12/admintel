@@ -16,42 +16,6 @@ return [
     // Diatur lewat /admin/pengaturan.
     'pengumuman' => null,
     'pemeliharaan' => '0',
-    'persyaratan' => json_encode([
-        ['nama' => 'SC Nikah', 'berkas' => [
-            'Surat pengantar dari Satuan / Satker',
-            'Fotokopi SKCK dari kepolisian (calon istri, ayah/ibu mertua atau wali), 1 lembar',
-            'Fotokopi akta cerai bagi yang duda / janda, 1 lembar',
-            'Fotokopi surat kematian bagi orang tua yang meninggal, 1 lembar',
-            'Fotokopi ijazah terakhir, 1 lembar',
-            'Fotokopi akta kelahiran, 1 lembar',
-            'Fotokopi KK dan KTP calon serta orang tua / wali nikah, 1 lembar',
-            'Fotokopi surat keterangan izin orang tua, 1 lembar',
-            'Fotokopi surat keterangan belum pernah nikah, 1 lembar',
-            'Fotokopi surat kesanggupan calon istri / calon suami, 1 lembar',
-            'Pasfoto 4x6 calon istri / calon suami background biru, 6 lembar',
-        ]],
-        ['nama' => 'Wali Nikah', 'berkas' => [
-            'Surat pengantar dari Satuan / Satker',
-            'Fotokopi KK',
-            'Fotokopi surat nikah',
-            'Fotokopi akta kelahiran anak yang akan menikah',
-            'Pasfoto 4x6 background biru, 6 lembar',
-        ]],
-        ['nama' => 'Dik / Satgas', 'berkas' => [
-            'Surat pengantar dari Satuan / Satker',
-            'SP Dik / Satgas',
-            'Pasfoto 4x6 background biru, 6 lembar',
-        ]],
-        ['nama' => 'DBAL / Kependudukan', 'berkas' => [
-            'Surat pengantar dari Satuan / Satker, 1 lembar',
-            'Fotokopi SIP, 1 lembar',
-            'Fotokopi surat nikah, 1 lembar',
-            'Fotokopi KK dinas, 1 lembar',
-            'Fotokopi surat pindah, 1 lembar',
-            'Fotokopi akta istri / anak, 1 lembar',
-            'Pasfoto 4x6 background biru, 6 lembar',
-        ]],
-    ]),
 
     // Batasi panel /admin ke IP/rentang tertentu (pisah koma), mis. IP kantor. Kosong = dari mana saja.
     'admin_ip' => array_values(array_filter(array_map('trim', explode(',', (string) env('ADMIN_IP', ''))))),

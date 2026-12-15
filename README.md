@@ -51,7 +51,7 @@ Sebaiknya di server terpisah. Bila satu server dengan SINDEN, pakai user sistem 
 
    ```bash
    composer install --no-dev -o && npm ci && npm run build
-   php artisan migrate --force && php artisan optimize
+   php artisan migrate --force && php artisan db:seed --force && php artisan optimize
    ```
 
    Lalu buat akun admin. Kata sandi sementaranya tampil sekali:

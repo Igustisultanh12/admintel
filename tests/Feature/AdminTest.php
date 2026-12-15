@@ -200,6 +200,8 @@ class AdminTest extends TestCase
 
     public function test_requirements_are_public_and_editable_by_admin(): void
     {
+        $this->get('/persyaratan')->assertOk()->assertInertia(fn (Assert $p) => $p->has('daftar', 0));
+        $this->seed();
         $this->get('/persyaratan')->assertOk()->assertInertia(fn (Assert $p) => $p->component('Persyaratan')
             ->has('daftar', 4)->where('daftar.0.nama', 'SC Nikah')->has('daftar.0.berkas', 11)->has('daftar.1.berkas', 5)->has('daftar.2.berkas', 3)->has('daftar.3.berkas', 7));
         $baru = ['daftar' => [['nama' => 'Umrah', 'berkas' => ['Surat pengantar', 'Fotokopi KTP']]]];
@@ -211,6 +213,10 @@ class AdminTest extends TestCase
             $this->post('/admin/pengaturan/persyaratan', ['daftar' => $salah])->assertSessionHasErrors();
         }
         $this->post('/admin/pengaturan/persyaratan', $baru)->assertSessionHasNoErrors()->assertRedirect('/admin/pengaturan');
+        $this->get('/persyaratan')->assertInertia(fn (Assert $p) => $p->where('daftar', $baru['daftar']));
+
+        // Seeder dijalankan ulang tidak menimpa ubahan admin.
+        $this->seed();
         $this->get('/persyaratan')->assertInertia(fn (Assert $p) => $p->where('daftar', $baru['daftar']));
 
         // Dikosongkan admin: tetap kosong, tidak kembali ke bawaan.
