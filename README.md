@@ -63,6 +63,8 @@ Sebaiknya di server terpisah. Bila satu server dengan SINDEN, pakai user sistem 
    Buka `/admin`, pindai QR dengan Google Authenticator, lalu ganti kata sandi. HP hilang atau lupa sandi: jalankan
    perintah yang sama untuk reset. Hapus akun: tambahkan `--hapus`.
 
+   PHP 8.2 atau lebih baru dengan ekstensi `gd`, `exif`, `fileinfo`, dan `pdo_mysql`.
+
 4. Arahkan root situs ke folder `public`. `.env` hanya boleh dibaca user PHP (`chmod 600`).
 5. Cron tiap menit, dijalankan sebagai user PHP (mengirim ulang foto yang tertunda dan menghapus data lama):
 

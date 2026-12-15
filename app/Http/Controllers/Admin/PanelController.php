@@ -107,6 +107,7 @@ class PanelController extends Controller
             'disk_gb' => $bebas ? round($bebas / 1024 ** 3, 1) : null,
             'https' => str_starts_with((string) config('app.url'), 'https://'),
             'debug' => (bool) config('app.debug'),
+            'exif' => function_exists('exif_read_data'),
         ];
     }
 

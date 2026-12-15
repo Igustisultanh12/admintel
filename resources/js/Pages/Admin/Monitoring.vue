@@ -21,6 +21,7 @@ const peringatan = computed(() => [
     berlaku.value && berlaku.value - Date.now() < 14 * 864e5 && [`Kunci API berakhir ${berlaku.value.toLocaleDateString('id-ID', { dateStyle: 'long' })}.`, 'Buat kunci baru di SINDEN, lalu pasang di Pengaturan.'],
     !props.server.jadwal_jalan && ['Jadwal otomatis tidak berjalan.', 'Foto yang tertunda tidak akan terkirim ulang. Periksa cron schedule:run di server.'],
     props.server.disk_gb !== null && props.server.disk_gb < 2 && [`Sisa ruang server tinggal ${props.server.disk_gb} GB.`, 'Kosongkan ruang supaya foto bisa tersimpan.'],
+    !props.server.exif && ['Ekstensi PHP exif belum terpasang.', 'Foto dari sebagian HP bisa tampil miring. Pasang di pengaturan PHP server.'],
     props.server.debug && ['Mode debug menyala.', 'Isi APP_DEBUG=false di .env sebelum dipakai pemohon.'],
     !props.server.https && ['Alamat aplikasi belum HTTPS.', 'Isi APP_URL dengan alamat https:// sebelum dipakai pemohon.'],
 ].filter(Boolean));

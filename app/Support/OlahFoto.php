@@ -42,12 +42,18 @@ class OlahFoto
         $baru = imagecreatetruecolor($lb, $tb);
         imagefill($baru, 0, 0, imagecolorallocate($baru, 255, 255, 255)); // PNG transparan jadi putih, bukan hitam
         imagecopyresampled($baru, $asal, 0, 0, 0, 0, $lb, $tb, $l, $t);
-        $baru = self::luruskan($baru, $ukuran[2] === IMAGETYPE_JPEG ? (int) (@exif_read_data($jalur)['Orientation'] ?? 1) : 1);
+        $baru = self::luruskan($baru, $ukuran[2] === IMAGETYPE_JPEG ? self::orientasi($jalur) : 1);
 
         ob_start();
         imagejpeg($baru, null, 90);
 
         return (string) ob_get_clean();
+    }
+
+    /** Tanpa ekstensi exif foto tetap diterima: browser pemohon umumnya sudah meluruskannya sebelum mengirim. */
+    private static function orientasi(string $jalur): int
+    {
+        return function_exists('exif_read_data') ? (int) (@exif_read_data($jalur)['Orientation'] ?? 1) : 1;
     }
 
     private static function luruskan(\GdImage $g, int $orientasi): \GdImage
