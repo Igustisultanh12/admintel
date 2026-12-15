@@ -19,7 +19,7 @@ export const tutupDialog = () => Swal.close();
 export const belumTerinput = () => tampilkan({
     ikon: 'warning',
     judul: 'Mohon maaf data anda belum terinput',
-    teks: 'Hubungi petugas supaya data Anda dimasukkan lebih dulu.',
+    teks: 'Hubungi petugas agar data Anda diinput terlebih dahulu.',
 });
 
 export const tanya = async (judul, teks, ya) =>
