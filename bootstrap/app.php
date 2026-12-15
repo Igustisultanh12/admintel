@@ -7,6 +7,8 @@ use App\Http\Middleware\PanelAdmin;
 use App\Http\Middleware\Pemeliharaan;
 use App\Http\Middleware\SesiAdmin;
 use App\Http\Middleware\SesiPemohon;
+use App\Support\Merek;
+use App\Support\Setelan;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -51,6 +53,12 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->expectsJson() && !$request->header('X-Inertia') || !in_array($kode, [403, 404, 405, 500, 503], true) || (config('app.debug') && $kode === 500)) {
                 return $response;
             }
-            return Inertia::render('Galat', ['kode' => $kode === 405 ? 404 : $kode])->toResponse($request)->setStatusCode($kode);
+            // Alamat yang tidak ada tidak melewati HandleInertiaRequests, jadi data untuk kepala & kaki halaman dikirim di sini.
+            return Inertia::render('Galat', [
+                'kode' => $kode === 405 ? 404 : $kode,
+                'kontak' => ['nama' => Setelan::ambil('kontak_nama'), 'wa' => Setelan::ambil('kontak_wa') ?: null],
+                'logo' => Merek::url('logo'),
+                'ikon' => Merek::ikon(),
+            ])->toResponse($request)->setStatusCode($kode);
         });
     })->create();

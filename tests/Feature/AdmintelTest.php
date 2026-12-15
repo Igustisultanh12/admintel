@@ -348,7 +348,7 @@ class AdmintelTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'none'", $r->headers->get('Content-Security-Policy'));
         $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $r->headers->get('Content-Security-Policy'));
         $this->assertStringContainsString('no-store', $r->headers->get('Cache-Control'));
-        $this->get('/tidak-ada')->assertNotFound()->assertInertia(fn (Assert $p) => $p->component('Galat'));
+        $this->get('/tidak-ada')->assertNotFound()->assertInertia(fn (Assert $p) => $p->component('Galat')->has('kontak.nama')->has('logo'));
 
         Jejak::catat('lama');
         $this->travel(91)->days();
