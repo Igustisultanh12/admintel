@@ -1,0 +1,319 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AntreanFoto;
+use App\Support\Jejak;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class AdmintelTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const API = 'https://sinden.test/api/v1/pemohon';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        Storage::fake('local');
+        Http::preventStrayRequests();
+        config(['admintel.sinden_url' => 'https://sinden.test/api/v1', 'admintel.sinden_kunci' => 'snd_kunci_rahasia']);
+    }
+
+    private function sinden(array $jawaban): void
+    {
+        Http::fake(collect($jawaban)->mapWithKeys(fn ($j, $u) => [self::API . $u => $j])->all());
+    }
+
+    private function data(mixed $d, int $status = 200)
+    {
+        return Http::response(['status' => 'success', 'data' => $d], $status);
+    }
+
+    private function galat(string $kode, int $status, array $lain = [])
+    {
+        return Http::response(['status' => 'error', 'code' => $kode, 'message' => 'x'] + $lain, $status);
+    }
+
+    private function sudahMasuk(array $lain = []): static
+    {
+        return $this->withSession(['akses' => 'pmh_token', 'dari_qr' => false, 'sidik' => Jejak::sidikNomor('22608')] + $lain);
+    }
+
+    private function dialog(string $judul): \Closure
+    {
+        return fn ($d) => $d['judul'] === $judul;
+    }
+
+    private function permintaan(array $over = []): array
+    {
+        return $over + ['id' => 5, 'nama' => 'Budi Uji', 'status' => 'menunggu_foto', 'label' => ['Foto Utama Personel'], 'izin' => 'izin-rahasia'];
+    }
+
+    // ---------------------------------------------------------------- masuk
+
+    public function test_login_success_keeps_secrets_out_of_page_and_log(): void
+    {
+        $this->sinden(['/masuk' => $this->data(['token' => 'pmh_token']), '/ringkasan' => $this->data(['nama' => 'Budi Uji', 'dari_qr' => false, 'sc' => null, 'skhpp' => null, 'foto' => null])]);
+
+        $this->post('/masuk', ['nomor' => '22608/P', 'tanggal_lahir' => '1990-05-17'])->assertRedirect('/beranda');
+        $isi = $this->get('/beranda')->assertOk()->getContent();
+        foreach (['pmh_token', 'snd_kunci', '22608'] as $x) {
+            $this->assertStringNotContainsString($x, $isi);
+        }
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/masuk') && $r['nomor'] === '22608/P' && $r->hasHeader('X-Pemohon-Ip', '127.0.0.1')
+            && $r->hasHeader('Authorization', 'Bearer snd_kunci_rahasia'));
+
+        $log = json_encode(DB::table('log_akses')->get());
+        $this->assertStringNotContainsString('22608', $log);
+        $this->assertStringNotContainsString('127.0.0.1', $log);
+        $this->assertDatabaseHas('log_akses', ['aksi' => 'masuk', 'hasil' => 'ok', 'nomor_hmac' => Jejak::sidikNomor('22608')]);
+    }
+
+    public function test_unknown_applicant_sees_not_entered_message(): void
+    {
+        $this->sinden(['/masuk' => $this->galat('belum_terinput', 404)]);
+        $this->from('/')->post('/masuk', ['nomor' => '99999', 'tanggal_lahir' => '1990-05-17'])->assertRedirect('/')
+            ->assertSessionHas('dialog', $this->dialog('Mohon maaf data anda belum terinput'))->assertSessionMissing('akses');
+    }
+
+    public function test_lock_and_outage_have_their_own_messages(): void
+    {
+        $this->sinden(['/masuk' => Http::sequence()->push(['code' => 'terkunci', 'tunggu' => 600], 429)->push(['code' => 'invalid_key'], 401)->push('rusak', 502)]);
+        $coba = fn () => $this->from('/')->post('/masuk', ['nomor' => '22608', 'tanggal_lahir' => '1990-05-17'])->assertRedirect('/');
+        $coba()->assertSessionHas('dialog', fn ($d) => str_contains($d['teks'], 'dalam 10 menit'));
+        $coba()->assertSessionHas('dialog', $this->dialog('Layanan sedang gangguan'));
+        $coba()->assertSessionHas('dialog', $this->dialog('Layanan sedang gangguan'));
+    }
+
+    public function test_connection_failure_on_page_load_does_not_loop(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('mati'));
+        $this->sudahMasuk()->get('/beranda')->assertStatus(503)->assertInertia(fn (Assert $p) => $p->component('Galat')->where('kode', 503));
+    }
+
+    public function test_auto_refresh_is_quiet_during_outage_and_not_logged(): void
+    {
+        $mati = false;
+        Http::fake(function () use (&$mati) {
+            return $mati ? throw new ConnectionException('mati') : $this->data(['tahapan' => [], 'pengajuan' => [['id' => 1]]]);
+        });
+        $this->sudahMasuk()->get('/tracking-sc', ['X-Pantau' => '1'])->assertOk();
+        $this->assertDatabaseCount('log_akses', 0);
+        $this->assertDatabaseCount('log_api', 0);
+        $mati = true;
+        $r = $this->get('/tracking-sc', ['X-Pantau' => '1'])->assertStatus(503);
+        $this->assertSame('', $r->getContent());
+        $this->assertDatabaseCount('log_api', 1); // gangguannya tetap tercatat
+        $this->get('/tracking-sc')->assertStatus(503)->assertInertia(fn (Assert $p) => $p->component('Galat'));
+        // Penanda yang dipalsukan tidak menyembunyikan percobaan masuk.
+        $this->post('/masuk', ['nomor' => '22608', 'tanggal_lahir' => '1990-05-17'], ['X-Pantau' => '1']);
+        $this->assertDatabaseHas('log_akses', ['aksi' => 'masuk', 'hasil' => 'gangguan']);
+    }
+
+    public function test_login_is_rate_limited_per_ip(): void
+    {
+        $this->sinden(['/masuk' => $this->galat('belum_terinput', 404)]);
+        for ($i = 0; $i < 30; $i++) {
+            $this->post('/masuk', ['nomor' => "5000{$i}", 'tanggal_lahir' => '1990-05-17']);
+        }
+        $this->from('/')->post('/masuk', ['nomor' => '22608', 'tanggal_lahir' => '1990-05-17'])->assertSessionHas('dialog', $this->dialog('Terlalu banyak percobaan'));
+        Http::assertSentCount(30);
+    }
+
+    // ---------------------------------------------------------------- sesi
+
+    public function test_pages_need_login_and_expired_access_ends_session(): void
+    {
+        foreach (['/beranda', '/tracking-sc', '/review-skhpp', '/upload-foto'] as $u) {
+            $this->get($u)->assertRedirect('/')->assertSessionHas('dialog', $this->dialog('Sesi berakhir'));
+        }
+        $this->sinden(['/skhpp' => $this->galat('akses_berakhir', 401)]);
+        $this->sudahMasuk()->get('/review-skhpp')->assertRedirect('/')->assertSessionMissing('akses');
+    }
+
+    public function test_session_is_encrypted_without_ip_or_agent(): void
+    {
+        config(['session.driver' => 'admintel', 'session.encrypt' => true]);
+        $this->sinden(['/masuk' => $this->data(['token' => 'pmh_token'])]);
+        $this->post('/masuk', ['nomor' => '22608', 'tanggal_lahir' => '1990-05-17'])->assertRedirect('/beranda');
+        $baris = DB::table('sessions')->get();
+        $this->assertNotEmpty($baris);
+        foreach ($baris as $b) {
+            $this->assertSame(['id', 'payload', 'last_activity'], array_keys((array) $b));
+            $this->assertStringNotContainsString('pmh_token', base64_decode($b->payload));
+        }
+        $this->assertSame('AES-256-GCM', config('app.cipher'));
+    }
+
+    public function test_qr_session_only_opens_photo_upload(): void
+    {
+        $this->sinden(['/qr' => $this->data(['token' => 'pmh_qr'])]);
+        $this->post('/qr', ['token' => 'abc'])->assertRedirect('/upload-foto');
+        foreach (['/beranda', '/tracking-sc', '/review-skhpp'] as $u) {
+            $this->get($u)->assertRedirect('/')->assertSessionHas('dialog', $this->dialog('Masuk untuk membuka layanan ini'));
+        }
+    }
+
+    public function test_used_or_replaced_qr_explains_itself(): void
+    {
+        $this->sinden(['/qr' => Http::sequence()->push(['code' => 'sudah_terkirim'], 410)->push(['code' => 'link_tidak_berlaku'], 410)]);
+        $this->post('/qr', ['token' => 'a'])->assertRedirect('/')->assertSessionHas('dialog', $this->dialog('Foto sudah diterima'));
+        $this->post('/qr', ['token' => 'b'])->assertRedirect('/')->assertSessionHas('dialog', $this->dialog('Link sudah tidak berlaku'));
+    }
+
+    public function test_logout_revokes_access_even_if_sinden_is_down(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('mati'));
+        $this->sudahMasuk()->post('/keluar')->assertRedirect('/')->assertSessionMissing('akses');
+    }
+
+    // ---------------------------------------------------------------- foto
+
+    private function bukaFoto(array $permintaan): void
+    {
+        $this->sinden(['/foto' => $this->data([$permintaan]), '/foto/5' => $this->data([])]);
+        $this->sudahMasuk()->get('/upload-foto')->assertOk();
+    }
+
+    public function test_no_photo_request_shows_not_entered(): void
+    {
+        $this->sinden(['/foto' => $this->data([])]);
+        $this->sudahMasuk()->get('/upload-foto')->assertRedirect('/beranda')->assertSessionHas('dialog', $this->dialog('Mohon maaf data anda belum terinput'));
+    }
+
+    public function test_photo_is_reencoded_sent_and_removed(): void
+    {
+        $this->bukaFoto($this->permintaan());
+        $this->assertStringNotContainsString('izin-rahasia', $this->get('/upload-foto')->getContent());
+
+        // Sisipan di akhir berkas & EXIF tidak boleh sampai ke SINDEN.
+        $asli = UploadedFile::fake()->image('foto.jpg', 900, 1200);
+        file_put_contents($asli->getRealPath(), '<?php RAHASIA-GPS', FILE_APPEND);
+        $this->post('/upload-foto/5', ['foto_1' => $asli])->assertRedirect('/upload-foto')->assertSessionHas('dialog', $this->dialog('Foto terkirim'));
+
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/foto/5') && $r->hasHeader('X-Pemohon-Izin', 'izin-rahasia')
+            && !str_contains($r->body(), 'RAHASIA-GPS') && str_contains($r->body(), 'name="foto_1"'));
+        $this->assertSame([], Storage::disk('local')->allFiles());
+        $this->assertDatabaseHas('antrean_foto', ['permintaan_id' => 5, 'status' => 'terkirim', 'izin' => null]);
+    }
+
+    public function test_photo_waits_encrypted_during_outage_then_is_sent(): void
+    {
+        $mati = true;
+        Http::fake(function ($r) use (&$mati) {
+            if (str_ends_with($r->url(), '/foto')) {
+                return $this->data([$this->permintaan()]);
+            }
+            return $mati ? throw new ConnectionException('mati') : $this->data([]);
+        });
+        $this->sudahMasuk()->get('/upload-foto');
+        $this->post('/upload-foto/5', ['foto_1' => UploadedFile::fake()->image('f.jpg', 400, 500)])->assertSessionHas('dialog', $this->dialog('Foto sedang dikirim'));
+
+        [$berkas] = Storage::disk('local')->allFiles();
+        $isi = Storage::disk('local')->get($berkas);
+        $this->assertStringNotContainsString('JFIF', $isi . base64_decode($isi));
+        $this->assertStringNotContainsString('izin-rahasia', json_encode(DB::table('antrean_foto')->get()));
+        $this->get('/upload-foto')->assertInertia(fn (Assert $p) => $p->where('permintaan.0.status', 'menunggu'));
+
+        $this->artisan('admintel:kirim-foto');
+        $this->assertSame(1, AntreanFoto::where('status', 'menunggu')->count()); // belum waktunya mencoba lagi
+        $mati = false;
+        $this->travel(2)->minutes();
+        $this->artisan('admintel:kirim-foto');
+        $this->assertDatabaseHas('antrean_foto', ['status' => 'terkirim']);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_photo_is_deleted_after_a_day_or_when_refused(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('mati'));
+        AntreanFoto::taruh(5, 'izin', ['isi']);
+        $this->travel(25)->hours();
+        $this->artisan('admintel:bersihkan');
+        $this->assertDatabaseHas('antrean_foto', ['status' => 'gagal']);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_refused_photo_asks_for_new_link(): void
+    {
+        $this->sinden(['/foto' => $this->data([$this->permintaan()]), '/foto/5' => $this->galat('izin_tidak_berlaku', 410)]);
+        $this->sudahMasuk()->get('/upload-foto');
+        $this->post('/upload-foto/5', ['foto_1' => UploadedFile::fake()->image('f.jpg', 400, 500)])->assertSessionHas('dialog', $this->dialog('Link sudah tidak berlaku'));
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_bad_files_are_rejected_and_wedding_needs_two(): void
+    {
+        $this->bukaFoto($this->permintaan(['label' => ['Foto Calon Suami', 'Foto Calon Istri']]));
+        $baik = fn () => UploadedFile::fake()->image('f.jpg', 400, 500);
+        $this->post('/upload-foto/5', ['foto_1' => $baik()])->assertSessionHasErrors('foto_2');
+        $this->post('/upload-foto/5', ['foto_1' => $baik(), 'foto_2' => UploadedFile::fake()->create('a.pdf', 5, 'application/pdf')])->assertSessionHasErrors('foto_2');
+        $this->post('/upload-foto/5', ['foto_1' => UploadedFile::fake()->image('k.jpg', 100, 100), 'foto_2' => $baik()])->assertSessionHasErrors('foto_1');
+        $this->post('/upload-foto/99', ['foto_1' => $baik()])->assertSessionHas('dialog', $this->dialog('Link sudah tidak berlaku'));
+        $this->post('/upload-foto/5', ['foto_1' => $baik(), 'foto_2' => $baik()])->assertSessionHas('dialog', $this->dialog('Foto terkirim'));
+    }
+
+    public function test_sideways_phone_photo_is_turned_upright(): void
+    {
+        $g = imagecreatetruecolor(800, 600);
+        imagefilledrectangle($g, 0, 0, 399, 599, imagecolorallocate($g, 255, 0, 0)); // sisi kiri merah
+        ob_start();
+        imagejpeg($g);
+        $jpg = ob_get_clean();
+        // EXIF Orientation = 6: harus diputar 90 derajat searah jarum jam, jadi merah pindah ke atas.
+        $exif = "Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+        $jpg = "\xff\xd8\xff\xe1" . pack('n', strlen($exif) + 2) . $exif . substr($jpg, 2);
+
+        $hasil = imagecreatefromstring(\App\Support\OlahFoto::bersihkan(UploadedFile::fake()->createWithContent('f.jpg', $jpg), 'foto_1'));
+        $this->assertSame([600, 800], [imagesx($hasil), imagesy($hasil)]);
+        $this->assertGreaterThan(200, imagecolorat($hasil, 300, 100) >> 16 & 255);
+        $this->assertLessThan(60, imagecolorat($hasil, 300, 700) >> 16 & 255);
+    }
+
+    // ---------------------------------------------------------------- SC & review
+
+    public function test_sc_page_and_preview(): void
+    {
+        $this->sinden(['/sc' => $this->data(['tahapan' => [], 'pengajuan' => [['id' => 1]]]), '/sc/1/pratinjau' => Http::response('%PDF-1.4', 200, ['Content-Type' => 'application/pdf'])]);
+        $this->sudahMasuk()->get('/tracking-sc')->assertOk()->assertInertia(fn (Assert $p) => $p->component('TrackingSc'));
+        $this->get('/tracking-sc/1/pratinjau')->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_review_confirm_correction_and_stale_data(): void
+    {
+        $this->sinden(['/skhpp/3/tinjauan' => Http::sequence()->push(['status' => 'success'])->push(['status' => 'success'])->push(['code' => 'data_berubah'], 409)]);
+        $v = str_repeat('a', 64);
+        $this->sudahMasuk()->post('/review-skhpp/3', ['versi' => $v, 'hasil' => 'benar', 'koreksi' => []])->assertSessionHas('dialog', $this->dialog('Data dinyatakan benar'));
+        $this->post('/review-skhpp/3', ['versi' => $v, 'hasil' => 'koreksi', 'koreksi' => [['kunci' => 'alamat', 'isi' => 'Jl. Benar 9']]])->assertSessionHas('dialog', $this->dialog('Koreksi terkirim'));
+        $this->post('/review-skhpp/3', ['versi' => $v, 'hasil' => 'koreksi', 'koreksi' => []])->assertSessionHasErrors('koreksi');
+        $this->from('/review-skhpp')->post('/review-skhpp/3', ['versi' => $v, 'hasil' => 'benar'])->assertRedirect('/review-skhpp')
+            ->assertSessionHas('dialog', $this->dialog('Data baru saja diperbarui petugas'));
+        $this->assertStringNotContainsString('Jl. Benar 9', json_encode(DB::table('log_akses')->get()));
+    }
+
+    // ---------------------------------------------------------------- umum
+
+    public function test_security_headers_and_log_retention(): void
+    {
+        $r = $this->get('/')->assertOk();
+        $this->assertStringContainsString("frame-ancestors 'none'", $r->headers->get('Content-Security-Policy'));
+        $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $r->headers->get('Content-Security-Policy'));
+        $this->assertStringContainsString('no-store', $r->headers->get('Cache-Control'));
+        $this->get('/tidak-ada')->assertNotFound()->assertInertia(fn (Assert $p) => $p->component('Galat'));
+
+        Jejak::catat('lama');
+        $this->travel(91)->days();
+        Jejak::catat('baru');
+        $this->artisan('admintel:bersihkan');
+        $this->assertSame(['baru'], DB::table('log_akses')->pluck('aksi')->all());
+    }
+}

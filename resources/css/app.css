@@ -1,0 +1,79 @@
+@import 'tailwindcss';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+    --color-tinta: #10273a; /* teks utama, biru tua kelautan */
+    --color-redup: #566a7a; /* teks pendukung, kontras AA di atas putih */
+    --color-garis: #dbe3e9;
+    --color-kabut: #f2f6f8;
+    --color-laut: #0b5d7e; /* satu-satunya aksen */
+    --color-laut-tua: #084a65;
+    --color-selesai: #1c7350;
+    --color-perlu: #96590a;
+    --color-salah: #b0342b;
+}
+
+@layer base {
+    html { -webkit-text-size-adjust: 100%; }
+    body { @apply bg-white font-sans text-tinta antialiased; }
+    button, [role='button'] { cursor: pointer; }
+    button:disabled { cursor: not-allowed; }
+    :focus-visible { outline: 3px solid color-mix(in srgb, var(--color-laut) 45%, white); outline-offset: 2px; }
+    h1 { @apply text-[1.625rem] leading-tight font-bold tracking-tight text-balance; }
+}
+
+@layer components {
+    .isian { @apply block w-full rounded-lg border border-[#9fb0bc] bg-white px-3.5 py-3 text-base text-tinta placeholder:text-[#7b8c99] focus:border-laut focus:ring-1 focus:ring-laut focus:outline-none; }
+    .isian[aria-invalid='true'] { @apply border-salah; }
+    .label { @apply mb-1.5 block text-sm font-semibold; }
+    .pesan-salah { @apply mt-1.5 text-sm text-salah; }
+    .tombol { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-laut px-5 py-3 text-base font-semibold text-white transition-colors hover:bg-laut-tua disabled:opacity-55; }
+    .tombol-tepi { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-[#9fb0bc] bg-white px-5 py-3 text-base font-semibold text-tinta transition-colors hover:bg-kabut disabled:opacity-55; }
+    .tautan { @apply font-semibold text-laut underline decoration-laut/35 underline-offset-4 hover:decoration-laut; }
+}
+
+@layer components {
+    .tabel { @apply w-full border-collapse text-left text-sm; }
+    .tabel th { @apply border-b border-[#9fb0bc] py-2 pr-4 font-semibold whitespace-nowrap text-redup; }
+    .tabel td { @apply border-b border-garis py-2.5 pr-4 align-top; }
+    .tabel tbody tr { @apply transition-colors hover:bg-kabut; }
+
+    /* Penjelasan yang membuka dan menutup */
+    .buka-tutup { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 220ms ease, visibility 220ms; }
+    .buka-tutup.terbuka { grid-template-rows: 1fr; visibility: visible; }
+}
+
+/* Gerak: satu arah (muncul), singkat, dan hanya untuk menunjukkan apa yang berubah */
+.halaman { animation: naik 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.berurutan > * { animation: naik 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 70ms + 60ms); }
+.cincin { transition: stroke-dashoffset 700ms ease; stroke-dasharray: var(--penuh); stroke-dashoffset: var(--sisa); animation: cincin 1100ms cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+.garis-tumbuh { transform-origin: top; animation: tumbuh-y 200ms linear both; animation-delay: var(--jeda); }
+.bulat-muncul { animation: muncul 260ms cubic-bezier(0.3, 1.5, 0.5, 1) both; animation-delay: var(--jeda); }
+.batang { transform-origin: bottom; animation: tumbuh-y 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--jeda); }
+.garis-menu { animation: tumbuh-x 220ms ease-out both; }
+.ruas { transform-origin: left; animation: tumbuh-x 260ms ease-out both; animation-delay: calc(var(--i) * 70ms + 250ms); }
+.denyut::after, .lampu::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; border: 2px solid currentColor; animation: denyut 2s ease-out infinite; }
+.pindai::after { content: ''; position: absolute; inset-inline: 0; height: 28%; background: linear-gradient(to bottom, transparent, rgb(255 255 255 / 0.55)); border-bottom: 2px solid #fff; animation: pindai 1.3s ease-in-out infinite alternate; }
+.ombak { animation: ombak 3.4s ease-in-out infinite alternate; }
+
+@keyframes naik { from { opacity: 0; transform: translateY(10px); } }
+@keyframes cincin { from { stroke-dashoffset: var(--penuh); } }
+@keyframes tumbuh-y { from { transform: scaleY(0); } }
+@keyframes tumbuh-x { from { transform: scaleX(0); } }
+@keyframes muncul { from { transform: scale(0.4); opacity: 0; } }
+@keyframes denyut { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes pindai { from { top: -28%; } to { top: 100%; } }
+@keyframes ombak { from { transform: translateX(-0.7px); } to { transform: translateX(0.7px); } }
+
+/* SweetAlert2 mengikuti tampilan aplikasi */
+.swal2-popup.admintel { @apply rounded-2xl px-2 pt-6 pb-5 font-sans text-tinta; }
+.swal2-popup.admintel-kabar { @apply rounded-xl font-sans text-tinta; }
+.admintel .swal2-title { @apply px-4 text-xl leading-snug font-bold text-balance; }
+.admintel .swal2-html-container { @apply text-base text-redup text-pretty; }
+.admintel .swal2-actions { @apply w-full gap-2 px-5; }
+.admintel .swal2-actions button { @apply m-0 flex-1; }
+
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
