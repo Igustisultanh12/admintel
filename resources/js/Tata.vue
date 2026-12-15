@@ -8,7 +8,7 @@ import { pakaiDiam } from './pakaiDiam';
 const page = usePage();
 const masuk = computed(() => page.props.masuk);
 const kontak = computed(() => page.props.kontak);
-const lebar = computed(() => (page.component === 'Masuk' ? 'max-w-5xl' : 'max-w-2xl'));
+const lebar = computed(() => (['Masuk', 'Persyaratan'].includes(page.component) ? 'max-w-5xl' : 'max-w-2xl'));
 
 const keluar = async () => {
     if (await tanya('Keluar dari ADMINTEL?', 'Anda perlu mengisi nomor dan tanggal lahir lagi untuk masuk.', 'Keluar')) router.post('/keluar');
