@@ -197,13 +197,53 @@ class AdmintelTest extends TestCase
 
         // Sisipan di akhir berkas & EXIF tidak boleh sampai ke SINDEN.
         $asli = UploadedFile::fake()->image('foto.jpg', 900, 1200);
-        file_put_contents($asli->getRealPath(), '<?php RAHASIA-GPS', FILE_APPEND);
+        file_put_contents($asli->getRealPath(), 'RAHASIA-GPS', FILE_APPEND);
         $this->post('/upload-foto/5', ['foto_1' => $asli])->assertRedirect('/upload-foto')->assertSessionHas('dialog', $this->dialog('Foto terkirim'));
 
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/foto/5') && $r->hasHeader('X-Pemohon-Izin', 'izin-rahasia')
             && !str_contains($r->body(), 'RAHASIA-GPS') && str_contains($r->body(), 'name="foto_1"'));
         $this->assertSame([], Storage::disk('local')->allFiles());
         $this->assertDatabaseHas('antrean_foto', ['permintaan_id' => 5, 'status' => 'terkirim', 'izin' => null]);
+    }
+
+    public function test_suspicious_photo_is_rejected_logged_and_blocked_when_repeated(): void
+    {
+        $this->bukaFoto($this->permintaan());
+        $foto = function (string $sisipan, string $nama = 'foto.jpg') {
+            $f = UploadedFile::fake()->image($nama, 400, 500);
+            file_put_contents($f->getRealPath(), $sisipan, FILE_APPEND);
+            return $f;
+        };
+        $this->post('/upload-foto/5', ['foto_1' => $foto('<?php echo "uji"; ?>')])->assertSessionHas('dialog', $this->dialog('Foto ditolak'));
+        // PHP polos berganti nama, bukan foto sama sekali
+        $this->post('/upload-foto/5', ['foto_1' => UploadedFile::fake()->createWithContent('a.jpg', '<?php echo 1;')])->assertSessionHas('dialog', $this->dialog('Foto ditolak'));
+        $this->post('/upload-foto/5', ['foto_1' => $foto('<script>alert(1)</script>')])->assertSessionHas('dialog', $this->dialog('Upload foto diblokir sementara'));
+        $this->post('/upload-foto/5', ['foto_1' => $foto('')])->assertSessionHas('dialog', $this->dialog('Upload foto diblokir sementara'));
+
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), '/foto/5'));
+        $this->assertSame([], Storage::disk('local')->allFiles());
+        $this->assertDatabaseCount('antrean_foto', 0);
+        $this->assertSame(['kode_php', 'kode_php', 'skrip_web'], DB::table('log_akses')->where('aksi', 'foto_mencurigakan')->pluck('hasil')->all());
+
+        $this->travel(61)->minutes();
+        $this->post('/upload-foto/5', ['foto_1' => $foto('')])->assertSessionHas('dialog', $this->dialog('Foto terkirim'));
+    }
+
+    public function test_scanner_finds_disguised_files_but_accepts_normal_photo_data(): void
+    {
+        $periksa = fn (string $isi, string $nama = 'foto.jpg') => \App\Support\PemindaiFoto::temuan(UploadedFile::fake()->createWithContent($nama, $isi));
+        $this->assertSame('arsip', $periksa("\xff\xd8\xff" . "PK\x03\x04\x14\x00\x00\x00\x08\x00"));
+        $this->assertSame('program', $periksa("\xff\xd8\xffMZ..This program cannot be run in DOS mode."));
+        $this->assertSame('dokumen', $periksa("\xff\xd8\xff%PDF-1.7"));
+        $this->assertSame('kode_php', $periksa('GIF89a<?PHP'));
+        $this->assertSame('nama_berkas', $periksa('x', 'foto.php.jpg'));
+        // Metadata kamera dan video "motion photo" itu wajar.
+        $this->assertNull($periksa("\xff\xd8\xff<?xpacket begin='' id='W5M0'?><x:xmpmeta><rdf:RDF></rdf:RDF></x:xmpmeta>\xff\xd9\0\0\0\x18ftypmp42", 'IMG_2026.12.15.jpg'));
+        // Foto biasa berisi data acak: 24 MB tidak boleh salah tangkap.
+        mt_srand(7);
+        for ($i = 0; $i < 6; $i++) {
+            $this->assertNull($periksa(implode('', array_map(fn () => pack('V', mt_rand()) , range(1, 1_000_000)))));
+        }
     }
 
     public function test_photo_waits_encrypted_during_outage_then_is_sent(): void

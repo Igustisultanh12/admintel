@@ -19,7 +19,7 @@ const cari = () => {
     router.post('/admin/log/cari', { nomor: f.nomor });
 };
 const PENTING = {
-    pemohon: 'Kirim foto, review dan koreksi data, pemohon yang terkunci, dan gangguan.',
+    pemohon: 'Kirim foto, foto mencurigakan yang ditolak, review dan koreksi data, pemohon yang terkunci, dan gangguan.',
     api: 'Panggilan yang mengalami gangguan.',
     admin: 'Masuk, percobaan yang ditolak, dan semua perubahan.',
 };

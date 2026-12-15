@@ -94,6 +94,7 @@ class PanelController extends Controller
             'ditolak' => (int) $n->whereIn('aksi', ['masuk', 'qr'])->whereNotIn('hasil', self::HASIL_BAIK)->sum('jumlah'),
             'foto' => $jumlah('kirim_foto', 'terkirim'),
             'review' => $jumlah('tinjau_skhpp'),
+            'mencurigakan' => $jumlah('foto_mencurigakan'),
         ];
     }
 
@@ -145,7 +146,7 @@ class PanelController extends Controller
     private static function pentingSaja(Builder $q, string $jenis): void
     {
         match ($jenis) {
-            'pemohon' => $q->where(fn ($w) => $w->whereIn('aksi', ['kirim_foto', 'tinjau_skhpp'])->orWhereIn('hasil', ['terkunci', 'gangguan'])),
+            'pemohon' => $q->where(fn ($w) => $w->whereIn('aksi', ['kirim_foto', 'tinjau_skhpp', 'foto_mencurigakan'])->orWhereIn('hasil', ['terkunci', 'gangguan'])),
             'api' => $q->where('gangguan', true),
             'admin' => $q->whereNotIn('aksi', ['keluar', 'cari_nomor']),
         };

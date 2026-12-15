@@ -7,12 +7,18 @@ use App\Models\AntreanFoto;
 use App\Services\Sinden;
 use App\Support\Jejak;
 use App\Support\OlahFoto;
+use App\Support\PemindaiFoto;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Inertia;
 
 /** Tiga layanan pemohon: Tracking SC, Upload foto SKHPP, dan Review data SKHPP. */
 class LayananController extends Controller
 {
+    /** Setelah sekian berkas mencurigakan, upload pemohon itu ditutup sementara. */
+    private const MAKS_MENCURIGAKAN = 3;
+    private const BLOKIR_DETIK = 3600;
     private const ATURAN_FOTO = 'required|file|mimes:jpeg,jpg,png|max:10240';
 
     public function __construct(private readonly Sinden $sinden)
@@ -78,6 +84,9 @@ class LayananController extends Controller
             throw new SindenGagal('izin_tidak_berlaku');
         }
         $isian = $izin['jumlah'] > 1 ? ['foto_1', 'foto_2'] : ['foto_1'];
+        if ($tolak = $this->tolakMencurigakan($request, $isian)) {
+            return $tolak;
+        }
         $request->validate(array_fill_keys($isian, self::ATURAN_FOTO), [
             '*.required' => 'Pilih foto terlebih dahulu.',
             '*.mimes' => 'Berkas harus berupa foto JPG atau PNG.',
@@ -94,6 +103,32 @@ class LayananController extends Controller
             'menunggu' => ['ikon' => 'info', 'judul' => 'Foto sedang dikirim', 'teks' => 'Jaringan ke server sedang lambat. Foto tersimpan terenkripsi dan dikirim otomatis. Anda boleh menutup halaman ini.'],
             default => (new SindenGagal('izin_tidak_berlaku'))->dialog(),
         });
+    }
+
+    /** Diperiksa sebelum foto dibuka atau disimpan. Yang mencurigakan tidak diproses sama sekali, dan tercatat di log admin. */
+    private function tolakMencurigakan(Request $request, array $isian)
+    {
+        $kunci = 'foto-mencurigakan:' . ($request->session()->get('sidik') ?? Jejak::sidik($request->session()->get('akses')));
+        $diblokir = ['ikon' => 'error', 'judul' => 'Upload foto diblokir sementara', 'teks' => 'Beberapa berkas Anda terdeteksi berbahaya. Coba lagi nanti atau hubungi petugas.'];
+        if (RateLimiter::tooManyAttempts($kunci, self::MAKS_MENCURIGAKAN)) {
+            return redirect('/upload-foto')->with('dialog', $diblokir);
+        }
+        foreach ($isian as $n) {
+            $file = $request->file($n);
+            $temuan = $file instanceof UploadedFile && $file->isValid() ? PemindaiFoto::temuan($file) : null;
+            if (!$temuan) {
+                continue;
+            }
+            Jejak::catat('foto_mencurigakan', $temuan);
+            $jumlah = RateLimiter::hit($kunci, self::BLOKIR_DETIK);
+
+            return redirect('/upload-foto')->with('dialog', $jumlah >= self::MAKS_MENCURIGAKAN ? $diblokir : [
+                'ikon' => 'error', 'judul' => 'Foto ditolak',
+                'teks' => 'Berkas ini berisi data yang tidak semestinya ada di dalam foto. Ambil foto baru dengan kamera HP, lalu kirim lagi.',
+            ]);
+        }
+
+        return null;
     }
 
     // ---------------------------------------------------------------- Review data SKHPP

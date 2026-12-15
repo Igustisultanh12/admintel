@@ -16,6 +16,7 @@ pakaiPantau(15);
 
 const berlaku = computed(() => props.api.berlaku_sampai && new Date(props.api.berlaku_sampai));
 const peringatan = computed(() => [
+    props.hariIni.mencurigakan && [`${props.hariIni.mencurigakan} berkas mencurigakan ditolak hari ini.`, 'Berkasnya tidak disimpan dan tidak dikirim ke SINDEN. Lihat pengirimnya di Log.'],
     props.api.terhubung && !props.api.siap && ['Kunci API tidak punya hak "ADMINTEL: layanan pemohon".', 'Centang hak itu di SINDEN, menu Integrasi API.'],
     props.api.hak_lebih?.length && ['Kunci API punya hak berlebih: ' + props.api.hak_lebih.join(', ') + '.', 'Hak itu bisa membuka data semua orang. Hapus centangnya di SINDEN.'],
     berlaku.value && berlaku.value - Date.now() < 14 * 864e5 && [`Kunci API berakhir ${berlaku.value.toLocaleDateString('id-ID', { dateStyle: 'long' })}.`, 'Buat kunci baru di SINDEN, lalu pasang di Pengaturan.'],
