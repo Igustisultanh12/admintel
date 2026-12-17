@@ -30,7 +30,7 @@ class SindenGagal extends RuntimeException
             'akses_berakhir' => ['info', 'Sesi berakhir', 'Silakan masuk lagi.'],
             'akses_terbatas' => ['info', 'Masuk untuk membuka layanan ini', 'QR dari petugas hanya untuk mengunggah foto. Masuk dengan nomor identitas dan tanggal lahir.'],
             'link_tidak_berlaku', 'izin_tidak_berlaku' => ['warning', 'Link sudah tidak berlaku', 'Minta link baru kepada petugas.'],
-            'sudah_terkirim' => ['success', 'Foto sudah diterima', 'Anda tidak perlu mengunggah foto lagi.'],
+            'sudah_terkirim' => ['success', ($this->data['oleh'] ?? null) === 'petugas' ? 'Foto sudah diunggah Petugas' : 'Foto sudah diterima', 'Anda tidak perlu mengunggah foto lagi.'],
             'data_berubah' => ['info', 'Data baru saja diperbarui petugas', 'Periksa kembali data terbaru di halaman ini.'],
             'tidak_bisa_ditinjau' => ['info', 'Pemeriksaan sudah ditutup', 'SKHPP ini sudah diproses petugas. Hubungi petugas bila masih ada yang salah.'],
             'chat_berakhir' => ['info', 'Percakapan sudah berakhir', 'Silakan mulai percakapan baru.'],

@@ -9,6 +9,7 @@ const page = usePage();
 
 const STATUS = {
     terkirim: { judul: 'Foto sudah diterima', teks: 'Anda tidak perlu mengirim foto lagi. Petugas akan menghubungi bila foto perlu diganti.', warna: 'text-selesai' },
+    petugas: { judul: 'Foto sudah diunggah Petugas', teks: 'Anda tidak perlu mengirim foto. Petugas akan menghubungi bila foto perlu diganti.', warna: 'text-selesai' },
     menunggu: { judul: 'Foto sedang dikirim', teks: 'Foto tersimpan terenkripsi dan dikirim otomatis ke petugas. Anda boleh menutup halaman ini.', warna: 'text-laut' },
 };
 const ALASAN = {

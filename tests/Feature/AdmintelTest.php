@@ -190,6 +190,18 @@ class AdmintelTest extends TestCase
         $this->sudahMasuk()->get('/upload-foto')->assertRedirect('/beranda')->assertSessionHas('dialog', $this->dialog('Mohon maaf data anda belum terinput'));
     }
 
+    public function test_photo_uploaded_by_officer_is_named(): void
+    {
+        $this->sinden([
+            '/foto' => Http::sequence()->push(['data' => [$this->permintaan(['id' => null, 'status' => 'foto_diterima', 'oleh' => 'petugas', 'label' => [], 'izin' => null])]])
+                ->push(['data' => [$this->permintaan(['status' => 'foto_diterima', 'izin' => null])]]),
+            '/qr' => $this->galat('sudah_terkirim', 410, ['oleh' => 'petugas']),
+        ]);
+        $this->sudahMasuk()->get('/upload-foto')->assertOk()->assertInertia(fn (Assert $p) => $p->where('permintaan.0.status', 'petugas'));
+        $this->get('/upload-foto')->assertInertia(fn (Assert $p) => $p->where('permintaan.0.status', 'terkirim')); // SINDEN versi lama
+        $this->post('/qr', ['token' => 'a'])->assertSessionHas('dialog', $this->dialog('Foto sudah diunggah Petugas'));
+    }
+
     public function test_photo_is_reencoded_sent_and_removed(): void
     {
         $this->bukaFoto($this->permintaan());

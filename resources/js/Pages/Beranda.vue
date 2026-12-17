@@ -20,7 +20,7 @@ const layanan = computed(() => [
         nama: 'Upload foto SKHPP', alamat: '/upload-foto', ada: !!r.value.foto, ket: 'Kirim pas foto untuk SKHPP',
         status: !r.value.foto ? BELUM : r.value.foto.menunggu
             ? { teks: 'Menunggu foto Anda', warna: 'text-perlu' }
-            : { teks: 'Foto sudah diterima', warna: 'text-selesai' },
+            : { teks: r.value.foto.oleh === 'petugas' ? 'Foto sudah diunggah Petugas' : 'Foto sudah diterima', warna: 'text-selesai' },
     },
     {
         nama: 'Review data SKHPP', alamat: '/review-skhpp', ada: !!r.value.skhpp, ket: 'Periksa data sebelum SKHPP terbit',

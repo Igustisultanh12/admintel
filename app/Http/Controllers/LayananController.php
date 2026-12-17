@@ -68,7 +68,7 @@ class LayananController extends Controller
                 'nama' => $f['nama'],
                 'label' => $f['label'],
                 'status' => match (true) {
-                    $f['status'] === 'foto_diterima' => 'terkirim',
+                    $f['status'] === 'foto_diterima' => ($f['oleh'] ?? null) === 'petugas' ? 'petugas' : 'terkirim',
                     // Sudah terkirim tetapi SINDEN meminta lagi: petugas menekan "Minta foto ulang".
                     ($antrean[$f['id']] ?? null) === 'terkirim' => 'ulang',
                     default => $antrean[$f['id']] ?? 'baru',
